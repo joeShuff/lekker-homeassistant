@@ -1,0 +1,25 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "defrost_for_tomorrow": {
+        "default": "mdi:snowflake-off",
+        "state": { "on": "mdi:snowflake-melt" }
+      }
+    },
+    "calendar": {
+      "meal_plan": { "default": "mdi:silverware-fork-knife" }
+    },
+    "sensor": {
+      "dinner_today": { "default": "mdi:silverware-fork-knife" },
+      "dinner_tomorrow": { "default": "mdi:silverware-fork-knife" },
+      "freezer_portions": { "default": "mdi:snowflake" },
+      "urgent_shopping": { "default": "mdi:cart-arrow-down" }
+    },
+    "todo": {
+      "shopping_list": { "default": "mdi:cart" }
+    }
+  },
+  "services": {
+    "plan_meal": { "service": "mdi:calendar-plus" }
+  }
+}

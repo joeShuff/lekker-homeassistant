@@ -1,0 +1,3 @@
+pytest-homeassistant-custom-component==0.13.375
+# What that version of Home Assistant pins; the test helpers patch it and break on newer ones.
+habluetooth==7.1.2

@@ -1,0 +1,34 @@
+plan_meal:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: lekker
+    meal:
+      required: true
+      example: Spaghetti bolognese
+      selector:
+        text:
+    date:
+      example: "2026-12-24"
+      selector:
+        date:
+    slot:
+      default: dinner
+      selector:
+        select:
+          translation_key: slot
+          options:
+            - breakfast
+            - lunch
+            - dinner
+            - snack
+    servings:
+      selector:
+        number:
+          min: 1
+          max: 100
+          mode: box
+    note:
+      selector:
+        text:

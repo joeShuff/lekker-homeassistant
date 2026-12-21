@@ -1,0 +1,12 @@
+{
+  "domain": "lekker",
+  "name": "Lekker",
+  "codeowners": ["@joeShuff"],
+  "config_flow": true,
+  "documentation": "https://github.com/joeShuff/lekker-homeassistant",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/joeShuff/lekker-homeassistant/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

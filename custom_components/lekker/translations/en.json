@@ -1,0 +1,83 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Each household is added separately, because a key belongs to one household. In Lekker, switch to the household, then go to Household and make a new key under API keys.",
+        "data": { "url": "Address", "api_key": "API key" },
+        "data_description": {
+          "url": "Where you open Lekker, like {example}",
+          "api_key": "Starts with lk_. Lekker shows it once, when you make it."
+        }
+      },
+      "reauth_confirm": {
+        "title": "New key needed",
+        "description": "Lekker no longer accepts the key for {household}. Make a new one in Lekker under Household, in API keys.",
+        "data": { "api_key": "API key" },
+        "data_description": { "api_key": "Starts with lk_. Lekker shows it once, when you make it." }
+      },
+      "reconfigure": {
+        "description": "Change where Lekker is, or swap the key for another one from the same household.",
+        "data": { "url": "Address", "api_key": "API key" },
+        "data_description": {
+          "url": "Where you open Lekker, like {example}",
+          "api_key": "Starts with lk_. Lekker shows it once, when you make it."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Couldn't reach Lekker at that address.",
+      "invalid_auth": "Lekker doesn't accept that key. It might be mistyped or removed, or Lekker might need updating.",
+      "invalid_url": "That address isn't complete. It should start with http:// or https://.",
+      "unknown": "Something unexpected went wrong. The log has the details."
+    },
+    "abort": {
+      "already_configured": "That household is already set up.",
+      "reauth_successful": "The new key works.",
+      "reconfigure_successful": "Changes saved.",
+      "wrong_household": "That key is for a different household. Add it as a new one instead."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "defrost_for_tomorrow": {
+        "name": "Defrost for tomorrow",
+        "state_attributes": { "meals": { "name": "Meals" } }
+      }
+    },
+    "calendar": { "meal_plan": { "name": "Meal plan" } },
+    "image": {
+      "dinner_today": { "name": "Dinner today" },
+      "dinner_tomorrow": { "name": "Dinner tomorrow" }
+    },
+    "sensor": {
+      "dinner_today": { "name": "Dinner today" },
+      "dinner_tomorrow": { "name": "Dinner tomorrow" },
+      "freezer_portions": { "name": "Freezer portions", "unit_of_measurement": "portions" },
+      "urgent_shopping": { "name": "Urgent shopping", "unit_of_measurement": "items" }
+    }
+  },
+  "exceptions": {
+    "bad_key": { "message": "Lekker doesn't accept the API key any more" },
+    "request_failed": { "message": "Lekker couldn't do that: {error}" },
+    "update_failed": { "message": "Couldn't get the latest from Lekker: {error}" }
+  },
+  "selector": {
+    "slot": {
+      "options": { "breakfast": "Breakfast", "lunch": "Lunch", "dinner": "Dinner", "snack": "Snack" }
+    }
+  },
+  "services": {
+    "plan_meal": {
+      "name": "Plan a meal",
+      "description": "Adds a meal to the plan. Meals already planned that day stay.",
+      "fields": {
+        "config_entry_id": { "name": "Household", "description": "Which household to plan for. Only needed when you have more than one." },
+        "meal": { "name": "Meal", "description": "A recipe's name, or any text for a meal without a recipe." },
+        "date": { "name": "Date", "description": "The day to eat it. Today if left out." },
+        "slot": { "name": "Meal of the day", "description": "Dinner if left out." },
+        "servings": { "name": "Servings", "description": "How many it should serve. The recipe's own number if left out." },
+        "note": { "name": "Note", "description": "Shown with the meal in Lekker." }
+      }
+    }
+  }
+}
