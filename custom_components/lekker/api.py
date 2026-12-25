@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from typing import Any
 
@@ -12,6 +13,10 @@ MAX_DAYS = 100
 TIMEOUT = aiohttp.ClientTimeout(total=20)
 # Lekker sends a ping down the feed every 25 seconds, so a minute's silence means it's gone.
 FEED_TIMEOUT = aiohttp.ClientTimeout(total=None, connect=20, sock_read=60)
+
+# Far more than Lekker sends. An answer without end mustn't use up Home Assistant's memory.
+MAX_JSON = 20 * 1024 * 1024
+MAX_PHOTO = 25 * 1024 * 1024
 
 
 class LekkerError(Exception):
@@ -35,18 +40,38 @@ class LekkerClient:
         self.url = url.rstrip("/")
         self._headers = {"Authorization": f"Bearer {api_key}"}
 
+    @asynccontextmanager
+    async def _open(
+        self, method: str, path: str, **kwargs: Any
+    ) -> AsyncIterator[aiohttp.ClientResponse]:
+        """Send a request, and raise the right error if it's refused.
+
+        A redirect could lead anywhere on the home network, so the only one followed
+        is the usual one, to the same address over https.
+        """
+        kwargs["headers"] = self._headers | kwargs.get("headers", {})
+        kwargs.setdefault("timeout", TIMEOUT)
+        while True:
+            async with self._session.request(
+                method, f"{self.url}/api/{path}", allow_redirects=False, **kwargs
+            ) as res:
+                if not 300 <= res.status < 400:
+                    await _check(res)
+                    yield res
+                    return
+                secure = self.url.replace("http://", "https://", 1)
+                to = res.headers.get("Location", "")
+                if secure == self.url or not to.startswith(f"{secure}/"):
+                    raise LekkerConnectionError("Lekker has moved to another address")
+                self.url = secure
+
     async def _request(self, method: str, path: str, **kwargs: Any) -> Any:
         """Send a request and return the JSON that comes back, if any."""
         try:
-            async with self._session.request(
-                method,
-                f"{self.url}/api/{path}",
-                headers=self._headers,
-                timeout=TIMEOUT,
-                **kwargs,
-            ) as res:
-                await _check(res)
-                return await res.json() if res.status != 204 else None
+            async with self._open(method, path, **kwargs) as res:
+                if res.status == 204:
+                    return None
+                return json.loads(await _read(res, MAX_JSON))
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:
             raise LekkerConnectionError(str(err) or type(err).__name__) from err
 
@@ -122,29 +147,20 @@ class LekkerClient:
     async def photo(self, photo_id: int) -> tuple[bytes, str]:
         """Return a photo and its content type."""
         try:
-            async with self._session.get(
-                f"{self.url}/api/photos/{photo_id}",
-                headers=self._headers,
-                timeout=TIMEOUT,
-            ) as res:
-                await _check(res)
-                return await res.read(), res.content_type
+            async with self._open("GET", f"photos/{photo_id}") as res:
+                return await _read(res, MAX_PHOTO), res.content_type
         except (aiohttp.ClientError, TimeoutError) as err:
             raise LekkerConnectionError(str(err) or type(err).__name__) from err
 
     async def changes(self) -> AsyncIterator[str | None]:
         """Yield None once connected, then the topic of each change as it happens."""
         try:
-            async with self._session.get(
-                f"{self.url}/api/events",
-                headers={
-                    **self._headers,
-                    "Accept": "text/event-stream",
-                    "Accept-Encoding": "identity",
-                },
+            async with self._open(
+                "GET",
+                "events",
+                headers={"Accept": "text/event-stream", "Accept-Encoding": "identity"},
                 timeout=FEED_TIMEOUT,
             ) as res:
-                await _check(res)
                 yield None
                 async for raw in res.content:
                     line = raw.decode().strip()
@@ -154,12 +170,22 @@ class LekkerClient:
             raise LekkerConnectionError(str(err) or type(err).__name__) from err
 
 
+async def _read(res: aiohttp.ClientResponse, limit: int) -> bytes:
+    """Return an answer's body, giving up on one that's too big."""
+    body = bytearray()
+    async for chunk in res.content.iter_chunked(64 * 1024):
+        body += chunk
+        if len(body) > limit:
+            raise LekkerConnectionError("Lekker's answer is too big")
+    return bytes(body)
+
+
 async def _check(res: aiohttp.ClientResponse) -> None:
     """Raise the right error for a failed request, with Lekker's own message when it sent one."""
-    if res.ok:
+    if res.status < 400:
         return
     try:
-        message = (await res.json())["error"]
+        message = json.loads(await _read(res, MAX_JSON))["error"]
     except aiohttp.ClientError, ValueError, KeyError, TypeError:
         message = f"Lekker answered {res.status}"
     if res.status == 401:

@@ -58,6 +58,7 @@
   },
   "exceptions": {
     "bad_key": { "message": "Lekker doesn't accept the API key any more" },
+    "range_too_long": { "message": "Ask for up to five years of meals at a time" },
     "request_failed": { "message": "Lekker couldn't do that: {error}" },
     "update_failed": { "message": "Couldn't get the latest from Lekker: {error}" }
   },

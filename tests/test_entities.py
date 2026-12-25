@@ -5,8 +5,8 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.components.image import async_get_image
-from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.core import Context, HomeAssistant
+from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
@@ -117,6 +117,35 @@ async def test_images(hass: HomeAssistant, lekker, entry) -> None:
     await entry.runtime_data.async_refresh()
     assert hass.states.get(today).state != before
     assert (await async_get_image(hass, today)).content_type == "image/png"
+
+
+async def test_only_pictures(hass: HomeAssistant, lekker, entry) -> None:
+    """An SVG can carry a script, so it isn't passed on."""
+    lekker.plan(0, "Fish pie", coverPhotoId=3)
+    await start(hass, entry)
+    with patch.object(LekkerClient, "photo", return_value=(b"<svg/>", "image/svg+xml")):
+        image = await async_get_image(hass, "image.lekker_home_dinner_today")
+    assert image.content_type == "image/png"
+
+
+async def test_calendar_has_a_limit(hass: HomeAssistant, lekker, entry) -> None:
+    """Thousands of years would be thousands of requests."""
+    await start(hass, entry)
+    lekker.asked.clear()
+    now = dt_util.start_of_local_day()
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            "calendar",
+            "get_events",
+            {
+                "entity_id": "calendar.lekker_home_meal_plan",
+                "start_date_time": now,
+                "end_date_time": now + timedelta(days=100_000),
+            },
+            blocking=True,
+            return_response=True,
+        )
+    assert not lekker.asked
 
 
 async def test_calendar(hass: HomeAssistant, lekker, entry) -> None:
@@ -277,6 +306,28 @@ async def test_plan_a_meal(hass: HomeAssistant, lekker, entry, meal, expected) -
             {"date": "2026-12-24", "slot": "dinner", "servings": 2, **expected},
         )
     ]
+
+
+async def test_who_can_plan(
+    hass: HomeAssistant, lekker, entry, hass_read_only_user, hass_admin_user
+) -> None:
+    """Someone who can only look at things can't plan a meal."""
+    await start(hass, entry)
+
+    async def plan(user) -> None:
+        await hass.services.async_call(
+            "lekker",
+            "plan_meal",
+            {"meal": "Toast"},
+            blocking=True,
+            context=Context(user_id=user.id),
+        )
+
+    with pytest.raises(Unauthorized):
+        await plan(hass_read_only_user)
+    assert not lekker.sent
+    await plan(hass_admin_user)
+    assert lekker.sent
 
 
 async def test_errors_reach_the_person(hass: HomeAssistant, lekker, entry) -> None:

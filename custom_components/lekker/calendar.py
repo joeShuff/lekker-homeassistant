@@ -15,6 +15,9 @@ from .entity import LekkerEntity
 
 PARALLEL_UPDATES = 0
 
+# Lekker is asked for a hundred days at a time, so a longer stretch means many requests.
+MAX_RANGE = timedelta(days=5 * 366)
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -40,6 +43,10 @@ class MealCalendar(LekkerEntity, CalendarEntity):
         self, hass: HomeAssistant, start_date: datetime, end_date: datetime
     ) -> list[CalendarEvent]:
         """Return the meals between two times."""
+        if end_date - start_date > MAX_RANGE:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="range_too_long"
+            )
         # The end isn't included, so midnight belongs to the day before.
         last = (end_date - timedelta(microseconds=1)).date()
         try:

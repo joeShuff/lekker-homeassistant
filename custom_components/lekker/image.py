@@ -16,6 +16,16 @@ from .entity import LekkerEntity
 
 PARALLEL_UPDATES = 0
 
+# Only plain pictures: an SVG can carry a script, which would run as Home Assistant's own.
+PHOTO_TYPES = {
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/avif",
+    "image/heic",
+    "image/heif",
+}
+
 PLACEHOLDER = Path(__file__).parent / "placeholder.png"
 
 
@@ -85,7 +95,7 @@ class DinnerImage(LekkerEntity, ImageEntity):
                 # Not kept, so the photo is tried again next time.
                 LOGGER.debug("Couldn't load photo %s: %s", photo_id, err)
             else:
-                if photo_id == self._photo_id:
+                if photo_id == self._photo_id and content_type in PHOTO_TYPES:
                     self._photo = photo
                     self._attr_content_type = content_type
         if self._photo is None:
