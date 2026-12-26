@@ -66,3 +66,9 @@ actions:
 python3.14 -m venv .venv && .venv/bin/pip install -r requirements_test.txt
 .venv/bin/pytest
 ```
+
+### Releasing
+
+Run [**Release**](https://github.com/joeShuff/lekker-homeassistant/actions/workflows/release.yml) and choose which part of the version to
+raise. It tests `main`, raises the version in `manifest.json` and publishes a GitHub release listing the merged pull requests. Home Assistant
+then offers the update. If the version in `manifest.json` isn't released yet, that one is released instead.
