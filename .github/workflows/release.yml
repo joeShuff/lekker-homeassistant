@@ -1,0 +1,43 @@
+name: Release
+
+# Run by hand (Actions > Release > Run workflow). Tests main, raises the version in manifest.json and
+# publishes a GitHub release, which is what Home Assistant offers as an update.
+#
+# If the version in manifest.json has no release yet, it's released as it is instead of being raised.
+# So if a run fails halfway, just start a new one.
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Part of the version to raise (ignored if the current one isn't released yet)"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      summary:
+        description: "Optional text to put above the list of changes"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to push the new version and create the release
+    steps:
+      # Pinned to an exact commit: this job can publish, and a tag can be moved to other code.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: .github/scripts/release.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUMP: ${{ inputs.bump }}
+          SUMMARY: ${{ inputs.summary }}
